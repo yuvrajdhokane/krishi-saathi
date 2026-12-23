@@ -56,7 +56,9 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         FarmModules(prefs)
-                        Text(tr("Offline starter • No live forecasts or disease diagnosis", "ऑफलाइन प्राथमिक आवृत्ती • थेट हवामान किंवा रोग निदान उपलब्ध नाही"), style = MaterialTheme.typography.bodySmall)
+                        WeatherPanel()
+                        ScanPanel()
+                        Text(tr("Disease diagnosis not yet available", "रोग निदान अद्याप उपलब्ध नाही"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
