@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                         WeatherPanel()
                         ScanPanel()
                         MarketPanel()
+                        LiveMarketPanel()
                         Text(tr("Disease diagnosis not yet available", "रोग निदान अद्याप उपलब्ध नाही"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
