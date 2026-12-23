@@ -58,7 +58,7 @@ fun FarmModules(prefs: SharedPreferences) {
         val valid = fields[0].isNotBlank() && when(section) {
             "Plots" -> fields[1].isNotBlank() && (fields[2].toDoubleOrNull()?.let { it.isFinite() && it > 0 } == true)
             "Ledger" -> (fields[1].toDoubleOrNull()?.let { it.isFinite() && it > 0 } == true) && fields[2].lowercase() in listOf("expense","sale")
-            "Schedule" -> fields[1].toIntOrNull() in 8..17 && fields[2].toIntOrNull() in 1..600 && (fields[1].toIntOrNull() ?: 18)*60+(fields[2].toIntOrNull() ?: 0)<=1080
+            "Schedule" -> (fields[1].toIntOrNull() ?: -1) in 8..17 && (fields[2].toIntOrNull() ?: -1) in 1..600 && (fields[1].toIntOrNull() ?: 18)*60+(fields[2].toIntOrNull() ?: 0)<=1080
             else -> fields[1].isNotBlank()
         }
         Button(enabled=valid,onClick={
