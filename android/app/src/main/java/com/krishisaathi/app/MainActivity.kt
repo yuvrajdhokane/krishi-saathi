@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { save(tasks.filterIndexed { j, _ -> j != i }) }) { Text(tr("Remove", "काढा")) }
                             }
                         }
+                        FarmModules(prefs)
                         Text(tr("Offline starter • No live forecasts or disease diagnosis", "ऑफलाइन प्राथमिक आवृत्ती • थेट हवामान किंवा रोग निदान उपलब्ध नाही"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
