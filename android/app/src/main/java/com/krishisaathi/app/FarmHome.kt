@@ -102,6 +102,45 @@ class FarmHome : ComponentActivity() {
     }
     private fun command(name:String,data:String):String {
         when(name) {
+            "agent" -> {
+                val payload=JSONObject(data)
+                val requestId=payload.getInt("id")
+                val token=payload.getString("token")
+                require(token.matches(Regex("[A-Za-z0-9_-]{8,100}")))
+                val body=JSONObject().put("question",payload.getString("question").take(400)).toString()
+                lifecycleScope.launch {
+                    val intentName=withContext(Dispatchers.IO) {
+                        runCatching {
+                            val c=java.net.URL("http://127.0.0.1:8765/v1/ask").openConnection() as java.net.HttpURLConnection
+                            try {
+                                c.instanceFollowRedirects=false
+                                c.requestMethod="POST"
+                                c.connectTimeout=2500
+                                c.readTimeout=3500
+                                c.setRequestProperty("Authorization","Bearer "+token)
+                                c.setRequestProperty("Content-Type","application/json")
+                                c.doOutput=true
+                                c.outputStream.use { it.write(body.toByteArray()) }
+                                check(c.responseCode==200)
+                                val buf=ByteArray(1024)
+                                val count=c.inputStream.use { stream ->
+                                    var size=0
+                                    while(size<buf.size){
+                                        val got=stream.read(buf,size,buf.size-size)
+                                        if(got<0) break
+                                        size+=got
+                                    }
+                                    size
+                                }
+                                JSONObject(String(buf,0,count,Charsets.UTF_8)).getString("intent").also {
+                                    require(it.matches(Regex("[a-z]{1,20}")))
+                                }
+                            } finally {c.disconnect()}
+                        }.getOrDefault("")
+                    }
+                    js("window.agentResult?.("+requestId+","+JSONObject.quote(intentName)+")")
+                }
+            }
             "tools" -> startActivity(Intent(this,MainActivity::class.java))
             "csv" -> {csv=data;save.launch("KrishiSaathi.csv")}
             "voice" -> voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

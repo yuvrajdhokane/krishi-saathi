@@ -46,3 +46,13 @@ body{background:var(--bg);color:var(--ink)}
 @media(max-width:550px){.content{padding:14px 15px 110px}.topbar{height:64px;padding:0 14px}.topbar-right{gap:6px}.mobile-brand{font-size:1.12rem;gap:6px}.demo-pill{padding:5px 7px}.demo-pill svg{display:none}.dawn{padding:18px;gap:10px}.brief{padding:14px 16px;gap:12px}.kit .rowkit .btn{width:auto;flex:1 1 auto}.kit .rowkit input{min-width:100px}.launch button{font-size:.8rem}.dayline{font-size:.75rem}.mobile-bottom a{padding:6px 2px}}
 @media(max-width:365px){.mobile-brand img{display:none}.mobile-brand{font-size:.95rem}.launch button{font-size:.73rem}.dawn{padding:14px}.topbar{gap:3px}.stat-card{padding:11px}.stat-top{gap:3px}.stat-icon{flex-shrink:0}}
 @media(prefers-reduced-motion:no-preference){.launch button,.brief,.askfarm,.btn,.mobile-bottom a{transition:transform .16s ease,background-color .18s ease}.launch button:active,.brief:active,.askfarm:active,.btn:active,.mobile-bottom a:active{transform:scale(.96)}}
+.agent-head{padding:20px;border-radius:24px;background:radial-gradient(circle at 96% 135%,#6f9958,transparent 48%),linear-gradient(110deg,#0d3932,#116b51);color:#fff;margin-bottom:12px}
+.agent-head p{color:#ffe3a1;font-size:.85rem;margin:14px 0 0}
+.agent-top,.agent-picks,.agent-picks button,.agent-top button{display:flex;align-items:center;gap:8px}
+.agent-top{flex-wrap:wrap}.agent-top>span{background:#ffda87;color:#0e4c3e;display:grid;place-items:center;width:44px;height:44px;border-radius:15px}
+.agent-top b{font-size:1.25rem}.agent-top small{display:block;color:#d1eee0}
+.agent-top button{margin-left:auto;border-radius:24px;color:white;background:#ffffff1f;border:1px solid #ffffff55;padding:10px;font-size:.75rem}
+.agent-picks{overflow-x:auto;padding-bottom:13px}.agent-picks button{white-space:nowrap;border-radius:30px;color:#175943;background:#fff;padding:12px;border:1px solid #daeadf;font-size:.83rem;font-weight:600}
+.chat-panel{min-height:0}.messages{min-height:180px;max-height:45vh;background:#fffef9}.message.bot{color:#153c31;background:#e7f3e8;overflow-wrap:anywhere}.message.user{color:white;background:#17634d;overflow-wrap:anywhere}
+.offer{margin:10px 14px;padding:14px;border-radius:15px;background:#fff2d5;color:#553b12}.offer p,.offer .rowkit{margin-top:9px}.offer small{display:block;margin:9px 0}
+#pair{display:grid;gap:12px}.agent-wait{padding:10px 18px;color:#2b664f}

@@ -39,6 +39,11 @@ jobs:
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Test assistant API and approval flow
+        run: |
+          python3 -m unittest discover -s backend -v
+          node backend/agent.test.cjs
+
       - name: Build and test Android app
         working-directory: android
         run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug

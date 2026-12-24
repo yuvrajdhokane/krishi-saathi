@@ -1,0 +1,10 @@
+{
+ "tasks":["today tasks","what are my tasks today","remaining jobs","pending work","my tasks","next task","आजची कामं कोणती","आज काय करायचं","कामे बाकी","माझी कामं","आजची कामे","आज कोणती कामे आहेत","पुढचं काम","aaj kay karu","aajchi kame","mazi kaam","aaj kam kay ahe","pending kaam"],
+ "plan":["आजचा प्लॅन बनव","प्लॅन","plan","plan my day","schedule","reschedule my tasks","fix clashes","plan today's tasks","pump conflict","replan","adjust schedule","वेळापत्रक","कामांचं नियोजन करा","आजचं नियोजन","कामांची वेळ बदल","पंपाची वेळ","वेळा बदला","कामाचे नियोजन","velapatrak","kamache niyojan","aajcha plan","plan banav","vel badal"],
+ "expenses":["expenses","my total expenses","how much have I spent","total cost","spending","expense report","माझा खर्च किती","एकूण खर्च","किती पैसे खर्च झाले","खर्च","खरच","kharch","ekun kharch kiti","kiti kharcha zala","maza kharch"],
+ "balance":["profit","sales","income","net balance","revenue","cash flow","profit and loss","how much did I earn","नफा","नफा तोटा","उत्पन्न","विक्री","किती मिळाले","विक्री आणि खर्च","हिशोब","nafa kiti","utpanna","hishob","vikri"],
+ "weather":["weather","forecast","today's weather","will it rain","rain probability","temperature","हवामान","पाऊस","आज पाऊस पडेल का","आजचं हवामान","तापमान","पावसाची शक्यता","paus","aaj paus padel ka","havaman","aajche hawaman"],
+ "crops":["crops","which crops am i growing","my plots","my fields","crop list","माझी पिकं कोणती","पिके","प्लॉट","माझं शेत","लागवड","mazi pike","pik","maze shet","plot"],
+ "market":["market comparison","compare markets","market price","market rates","tomato price","बाजारभाव तुलना दाखव","बाजारभाव","भाव","बाजार तुलना","बाजार","bajar bhav","bajarbhav","bhav","market"],
+ "newtask":["add a task","create reminder","set reminder","new daily task","add daily task","नवीन काम जोडा","काम नोंदवा","रोजचं काम जोडा","आठवण करून दे","रिमाइंडर लाव","kam jod","navin kam","reminder lav","kam add kar"]
+}
