@@ -1,0 +1,184 @@
+package com.krishisaathi.app
+
+import android.annotation.SuppressLint
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.*
+import android.speech.RecognizerIntent
+import android.webkit.*
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.*
+import org.json.*
+import java.util.Calendar
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+private const val origin = "https://appassets.androidplatform.net"
+private const val channel = "farm_daily"
+private fun Context.settings() = getSharedPreferences("daily_reminders", Context.MODE_PRIVATE)
+private fun Context.allowed() = (Build.VERSION.SDK_INT < 33 ||
+    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+    getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+class FarmAlarm : BroadcastReceiver() {
+    companion object {
+        fun schedule(c:Context, fire:Boolean=false) {
+            val prefs=c.settings()
+            val alarms=c.getSystemService(AlarmManager::class.java)
+            val nm=c.getSystemService(NotificationManager::class.java)
+            val token=PendingIntent.getBroadcast(c,0,Intent(c,FarmAlarm::class.java),PendingIntent.FLAG_IMMUTABLE)
+            alarms.cancel(token)
+            if(!prefs.getBoolean("enabled",false) || !c.allowed()) return
+            if(Build.VERSION.SDK_INT>=26) nm.createNotificationChannel(NotificationChannel(channel,"शेतीची कामे • Farm tasks",NotificationManager.IMPORTANCE_DEFAULT))
+            val now=System.currentTimeMillis()
+            val today=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(java.util.Date(now))
+            val list=JSONArray(prefs.getString("tasks","[]"))
+            var next=Long.MAX_VALUE
+            for(i in 0 until list.length()) {
+                val row=list.getJSONObject(i)
+                if(!row.optBoolean("daily") && row.optString("date")!=today) continue
+                val key="sent_"+row.getString("id")
+                val at=Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY,row.getInt("minute")/60)
+                    set(Calendar.MINUTE,row.getInt("minute")%60)
+                    set(Calendar.SECOND,0)
+                    set(Calendar.MILLISECOND,0)
+                }
+                val due=at.timeInMillis
+                if(row.optString("done")!=today && prefs.getString(key,"")!=today) {
+                    if(due>now) next=minOf(next,due)
+                    else if(fire && now-due<3600000L) {
+                        val open=PendingIntent.getActivity(c,0,Intent(c,FarmHome::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
+                        val b=if(Build.VERSION.SDK_INT>=26) Notification.Builder(c,channel) else Notification.Builder(c)
+                        val n=b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Krishi Saathi • "+row.getString("time"))
+                            .setContentText(row.getString("title")).setContentIntent(open).setAutoCancel(true).build()
+                        try { nm.notify(key.hashCode(),n); prefs.edit().putString(key,today).apply() } catch(_:SecurityException) {}
+                    }
+                }
+                at.add(Calendar.DAY_OF_YEAR,1)
+                if(row.optBoolean("daily")) next=minOf(next,at.timeInMillis)
+            }
+            if(next<Long.MAX_VALUE) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,token)
+        }
+    }
+    override fun onReceive(context:Context,intent:Intent) {
+        schedule(context,intent.action==null || intent.action==Intent.ACTION_BOOT_COMPLETED)
+    }
+}
+
+class FarmHome : ComponentActivity() {
+    private lateinit var web:WebView
+    private var fileCallback:ValueCallback<Array<Uri>>?=null
+    private var csv=""
+    private fun js(code:String) { if(!isDestroyed) web.evaluateJavascript(code,null) }
+    private fun note(msg:String) = Toast.makeText(this,msg,Toast.LENGTH_LONG).show()
+    private val photo=registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val valid=uri?.takeIf { it.scheme=="content" && contentResolver.getType(it) in listOf("image/jpeg","image/png","image/webp") }
+        fileCallback?.onReceiveValue(valid?.let { arrayOf(it) })
+        fileCallback=null
+    }
+    private val save=registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val text=csv
+        if(uri!=null && text.isNotEmpty()) lifecycleScope.launch {
+            val ok=withContext(Dispatchers.IO) { runCatching { requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use { it.write(text) } }.isSuccess }
+            note(if(ok) "CSV saved" else "CSV save failed")
+        }
+    }
+    private val voice=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val words=it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if(!words.isNullOrBlank()) js("window.farmVoice?.("+JSONObject.quote(words)+")")
+    }
+    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        settings().edit().putBoolean("enabled",it).apply()
+        FarmAlarm.schedule(this)
+        js("window.farmStatus?.()")
+        if(!it) note("Notifications बंद आहेत • Allow notifications in Settings")
+    }
+    private fun command(name:String,data:String):String {
+        when(name) {
+            "tools" -> startActivity(Intent(this,MainActivity::class.java))
+            "csv" -> {csv=data;save.launch("KrishiSaathi.csv")}
+            "voice" -> voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE,if(data=="mr") "mr-IN" else "en-IN")
+            })
+            "status" -> return (allowed() && settings().getBoolean("enabled",false)).toString()
+            "enable" -> {
+                if(data=="yes" && Build.VERSION.SDK_INT>=33 && !allowed()) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                else {
+                    settings().edit().putBoolean("enabled",data=="yes").apply()
+                    FarmAlarm.schedule(this)
+                    if(data=="yes" && !allowed()) note("Allow notifications in Settings")
+                }
+            }
+            "sync" -> {
+                settings().edit().putString("tasks",data).apply()
+                FarmAlarm.schedule(this)
+            }
+        }
+        return "ok"
+    }
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
+        web=WebView(this)
+        setContentView(web)
+        web.setOnApplyWindowInsetsListener { v,i ->
+            v.setPadding(i.systemWindowInsetLeft,i.systemWindowInsetTop,i.systemWindowInsetRight,i.systemWindowInsetBottom)
+            i
+        }
+        web.settings.apply {
+            javaScriptEnabled=true
+            domStorageEnabled=true
+            allowFileAccess=false
+            allowContentAccess=false
+        }
+        web.webViewClient=object:WebViewClient(){
+            override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=request.url.toString().substringBefore('#')!="$origin/index.html"
+            override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest):WebResourceResponse? {
+                val u=request.url
+                if(u.scheme=="https" && u.host in setOf("api.open-meteo.com","geocoding-api.open-meteo.com") && !request.isForMainFrame) return null
+                val file=u.path?.removePrefix("/") ?: ""
+                val mime=when(file){
+                    "index.html" -> "text/html"
+                    "core.js","app.js" -> "application/javascript"
+                    "styles.css" -> "text/css"
+                    "mark.svg","farm-scene.svg" -> "image/svg+xml"
+                    else -> null
+                }
+                if(mime==null || u.toString().substringBefore('#')!="$origin/$file") return WebResourceResponse("text/plain","UTF-8",null)
+                return WebResourceResponse(mime,"UTF-8",assets.open(file))
+            }
+        }
+        web.webChromeClient=object:WebChromeClient(){
+            override fun onJsPrompt(view:WebView,url:String,message:String,defaultValue:String?,result:JsPromptResult):Boolean {
+                if(url.substringBefore('#')!="$origin/index.html"){result.cancel();return true}
+                result.confirm(runCatching { command(message,defaultValue.orEmpty()) }.getOrElse { note("Option unavailable on this phone"); "error" })
+                return true
+            }
+            override fun onShowFileChooser(view:WebView,callback:ValueCallback<Array<Uri>>,params:FileChooserParams):Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback=callback
+                photo.launch("image/*")
+                return true
+            }
+        }
+        onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){
+            override fun handleOnBackPressed(){
+                web.evaluateJavascript("window.farmBack?.()"){ if(it!="true") finish() }
+            }
+        })
+        web.loadUrl("$origin/index.html")
+    }
+    override fun onResume(){
+        super.onResume()
+        js("window.farmResume?.()")
+    }
+    override fun onDestroy(){web.destroy();super.onDestroy()}
+}
