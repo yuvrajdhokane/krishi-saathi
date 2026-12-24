@@ -56,3 +56,15 @@ body{background:var(--bg);color:var(--ink)}
 .chat-panel{min-height:0}.messages{min-height:180px;max-height:45vh;background:#fffef9}.message.bot{color:#153c31;background:#e7f3e8;overflow-wrap:anywhere}.message.user{color:white;background:#17634d;overflow-wrap:anywhere}
 .offer{margin:10px 14px;padding:14px;border-radius:15px;background:#fff2d5;color:#553b12}.offer p,.offer .rowkit{margin-top:9px}.offer small{display:block;margin:9px 0}
 #pair{display:grid;gap:12px}.agent-wait{padding:10px 18px;color:#2b664f}
+
+#mitra{position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:23}
+#mitra button,#mitra b{display:flex;align-items:center;justify-content:center}
+#mitra button{gap:0;padding:0;background:none;filter:drop-shadow(0 5px 10px #06282133)}
+#mitra span{background:#123e36;color:#fff9dc;font-weight:650;padding:8px 19px 8px 13px;font-size:.8rem;border-radius:20px 0 0 20px;margin-right:-12px}
+#mitra b{position:relative;flex-direction:column;gap:1px;border-radius:50%;width:56px;height:56px;color:#ffe9a6;background:radial-gradient(circle at 35% 22%,#218873,#0b3934 79%);border:2px solid #f4d592;font-size:12px;line-height:1}
+#mitra.armed b:after{content:'';position:absolute;top:0;right:0;width:11px;height:11px;border-radius:50%;background:#80f6aa;border:2px solid #154437}
+#mitra.live b{background:#ffdc83;color:#16483d;border-color:#fffcda;box-shadow:0 0 0 6px #53dfa966}
+.mitra-menu{display:grid;gap:13px;padding:6px}.mitra-menu p{font-size:.9rem;line-height:1.6}
+@media(prefers-reduced-motion:no-preference){#mitra.live b{animation:mitra-wave 1s ease-in-out infinite alternate}@keyframes mitra-wave{to{box-shadow:0 0 0 11px #28b59028}}}
+@media(min-width:801px){#mitra{bottom:24px}}
+@media(max-width:800px){.chat-panel{padding-bottom:54px}.content{padding-bottom:165px}}

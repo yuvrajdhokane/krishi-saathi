@@ -90,9 +90,20 @@ class FarmHome : ComponentActivity() {
             note(if(ok) "CSV saved" else "CSV save failed")
         }
     }
+    private val mitra by lazy { Mitra(this) { state, words ->
+        when(state){
+            "unsupported" -> note("फोनवर मराठी आवाज ओळख उपलब्ध नाही. माइक बटण वापरा.")
+            "silent" -> note("मराठी आवाज उपलब्ध नाही. फोनची Text-to-speech सेटिंग तपासा.")
+        }
+        js("window.mitraEvent?.("+JSONObject.quote(state)+","+JSONObject.quote(words)+")")
+    }}
+    private val mic=registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        mitra.enable(granted)
+        if(!granted) note("मित्रासाठी मायक्रोफोनची परवानगी आवश्यक आहे.")
+    }
     private val voice=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val words=it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if(!words.isNullOrBlank()) js("window.farmVoice?.("+JSONObject.quote(words)+")")
+        if(!words.isNullOrBlank()) web.post { js("window.farmVoice?.("+JSONObject.quote(words)+")") }
     }
     private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         settings().edit().putBoolean("enabled",it).apply()
@@ -141,6 +152,18 @@ class FarmHome : ComponentActivity() {
                     js("window.agentResult?.("+requestId+","+JSONObject.quote(intentName)+")")
                 }
             }
+            "wakeStatus" -> return mitra.enabled.toString()
+            "wake" -> when {
+                data!="yes" -> mitra.enable(false)
+                !mitra.available() -> {
+                    note("या फोनवर स्थानिक आवाज ओळख उपलब्ध नाही. माइक बटण वापरा.")
+                    return "unsupported"
+                }
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED -> mitra.enable(true)
+                else -> mic.launch(android.Manifest.permission.RECORD_AUDIO)
+            }
+            "speak" -> {val msg=JSONObject(data);mitra.say(msg.getString("text"),msg.getString("lang"))}
+            "releaseMic" -> mitra.finish()
             "tools" -> startActivity(Intent(this,MainActivity::class.java))
             "csv" -> {csv=data;save.launch("KrishiSaathi.csv")}
             "voice" -> voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -217,7 +240,9 @@ class FarmHome : ComponentActivity() {
     }
     override fun onResume(){
         super.onResume()
+        mitra.resume()
         js("window.farmResume?.()")
     }
-    override fun onDestroy(){web.destroy();super.onDestroy()}
+    override fun onPause(){mitra.pause();super.onPause()}
+    override fun onDestroy(){mitra.close();web.destroy();super.onDestroy()}
 }
