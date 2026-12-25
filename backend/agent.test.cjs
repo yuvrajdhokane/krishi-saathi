@@ -13,6 +13,7 @@ require('../android/app/src/main/assets/app.js')
 const click=(action,id)=>listeners.click({target:{closest:()=>({dataset:{action,id}})}})
 const submit=(id,fields)=>listeners.submit({preventDefault(){},target:{id,dataset:{},...fields}})
 assert.match(els['#app'].innerHTML,/id="profile"/)
+assert.match(els['#app'].innerHTML,/data-action="land-records"/)
 assert.doesNotMatch(els['#app'].innerHTML,/युवराज/)
 for(const lang of ['mr','en']){
   assert.doesNotMatch(els['#app'].innerHTML,/name="soil"|मातीचा प्रकार|Soil type/)
@@ -67,3 +68,25 @@ window.mitraEvent('question','माझा खर्च किती')
 assert.ok(commands.includes('speak'))
 
 assert.match(ask('माझी किती एकर जमीन आहे'),/2 एकर/)
+
+const routes=[]
+const previous=global.prompt
+global.prompt=(key,value)=>{if(key==='landPortal'){routes.push(value);return 'ok'}return previous(key,value)}
+for(const view of ['dashboard','farm']){
+ location.hash='#'+view;listeners.hashchange()
+ assert.match(els['#app'].innerHTML,/data-action="land-records"/)
+ click('land-records')
+ assert.match(els['#modal'].innerHTML,/bhulekh.mahabhumi.gov.in/)
+ assert.match(els['#modal'].innerHTML,/digitalsatbara.mahabhumi.gov.in/)
+ click('close-modal')
+}
+location.hash='#assistant';listeners.hashchange()
+for(const q of ['माझा सातबारा दाखव','८अ उतारा','7/12','8A extract']){
+ els['#modal'].innerHTML=''
+ ask(q)
+ assert.match(els['#modal'].innerHTML,/land-portal/)
+}
+assert.deepEqual(routes,[])
+click('land-portal','view');click('land-portal','signed');click('land-portal','invalid')
+assert.deepEqual(routes,['view','signed'])
+console.log('Land records passed')

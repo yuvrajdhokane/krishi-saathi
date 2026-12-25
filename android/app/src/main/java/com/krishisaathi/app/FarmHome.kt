@@ -164,6 +164,14 @@ class FarmHome : ComponentActivity() {
             }
             "speak" -> {val msg=JSONObject(data);mitra.say(msg.getString("text"),msg.getString("lang"))}
             "releaseMic" -> mitra.finish()
+            "landPortal" -> {
+                val portal=when(data){
+                    "view" -> "https://bhulekh.mahabhumi.gov.in/"
+                    "signed" -> "https://digitalsatbara.mahabhumi.gov.in/DSLR/"
+                    else -> return "error"
+                }
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portal)).addCategory(Intent.CATEGORY_BROWSABLE))
+            }
             "tools" -> startActivity(Intent(this,MainActivity::class.java))
             "csv" -> {csv=data;save.launch("KrishiSaathi.csv")}
             "voice" -> voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

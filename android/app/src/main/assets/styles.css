@@ -78,3 +78,11 @@ body{background:var(--bg);color:var(--ink)}
 .farm-form{display:grid;gap:14px}.farm-form input,.farm-form select{min-height:46px;font-size:16px}
 .farm-form label{color:#174238;font-size:14px}.farm-form .btn{min-height:48px}
 .dawn h1{overflow-wrap:anywhere;max-width:86%}
+
+.land-entry,.land-option{display:flex;align-items:center;gap:13px;text-align:left;width:100%;padding:15px;border-radius:18px;line-height:1.5;color:#154938;border:1px solid #d5e5d6;background:linear-gradient(113deg,#fffef6,#eef6e9)}
+.land-entry{margin:0 0 16px}.firstfarm .land-entry{margin-top:16px}.land-entry span:first-child{display:grid;place-items:center;width:43px;height:43px;border-radius:14px;background:#fce8b9;color:#785326}
+.land-entry span:nth-child(2),.land-option span{flex:1;min-width:0;overflow-wrap:anywhere}
+.land-entry small,.land-option small{display:block;color:#446753;font-size:.82rem;margin-top:3px}
+.land-option small:last-child{color:#176b57;font-size:.76rem}
+.land-choices{display:grid;gap:14px}.land-option{align-items:flex-start;background:#f2f8ef}.land-option:nth-child(2){background:#fff7e7;border-color:#f6e3ba}.land-choices p{color:#55645e;font-size:.84rem;line-height:1.6}#land-error:empty{display:none}#land-error{color:#a23e18}
+.land-option:active,.land-entry:active{background:#e0efda}
