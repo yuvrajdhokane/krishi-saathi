@@ -111,6 +111,41 @@ class FarmHome : ComponentActivity() {
         js("window.farmStatus?.()")
         if(!it) note("Notifications बंद आहेत • Allow notifications in Settings")
     }
+    private var updatingSchemes=false
+    private var pageLoaded=false
+    private var openNotices=false
+    private fun showNotices(){
+        if(pageLoaded && openNotices){
+            openNotices=false
+            js("window.openSchemes?.()")
+        }
+    }
+    override fun onNewIntent(intent:Intent){
+        super.onNewIntent(intent)
+        if(intent.action==SchemeAlerts.action){openNotices=true;showNotices()}
+    }
+    private fun checkSchemes(force:Boolean){
+        if(updatingSchemes)return
+        updatingSchemes=true
+        val context=applicationContext
+        lifecycleScope.launch {
+            try{
+                withContext(Dispatchers.IO){SchemeAlerts.refresh(context,force)}
+            }finally{
+                updatingSchemes=false
+                js("window.schemeUpdated?.()")
+            }
+        }
+    }
+    private fun setSchemes(value:Boolean){
+        SchemeAlerts.configure(this,value)
+        if(value)checkSchemes(false)
+        js("window.schemeUpdated?.()")
+    }
+    private val schemePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){
+        setSchemes(it)
+        if(!it)note("योजनांच्या सूचनांसाठी फोनची परवानगी द्या.")
+    }
     private fun command(name:String,data:String):String {
         when(name) {
             "agent" -> {
@@ -164,6 +199,18 @@ class FarmHome : ComponentActivity() {
             }
             "speak" -> {val msg=JSONObject(data);mitra.say(msg.getString("text"),msg.getString("lang"))}
             "releaseMic" -> mitra.finish()
+            "schemeStatus" -> return SchemeAlerts.snapshot(this)
+            "schemeLink" -> {
+                val url=SchemeFeed.portals[data]?:return "error"
+                startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+            }
+            "schemeSettings" -> startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+packageName)))
+            "schemeCheck" -> checkSchemes(data=="force")
+            "schemeToggle" -> {
+                if(data=="yes" && Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                    schemePermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                else setSchemes(data=="yes")
+            }
             "landPortal" -> {
                 val portal=when(data){
                     "view" -> "https://bhulekh.mahabhumi.gov.in/"
@@ -197,6 +244,7 @@ class FarmHome : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        openNotices=intent.action==SchemeAlerts.action
         web=WebView(this)
         setContentView(web)
         web.setOnApplyWindowInsetsListener { v,i ->
@@ -210,6 +258,10 @@ class FarmHome : ComponentActivity() {
             allowContentAccess=false
         }
         web.webViewClient=object:WebViewClient(){
+            override fun onPageFinished(view:WebView,url:String){
+                pageLoaded=true
+                showNotices()
+            }
             override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=request.url.toString().substringBefore('#')!="$origin/index.html"
             override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest):WebResourceResponse? {
                 val u=request.url
@@ -249,7 +301,7 @@ class FarmHome : ComponentActivity() {
     override fun onResume(){
         super.onResume()
         mitra.resume()
-        js("window.farmResume?.()")
+        js("window.farmResume?.();window.schemeUpdated?.()")
     }
     override fun onPause(){mitra.pause();super.onPause()}
     override fun onDestroy(){mitra.close();web.destroy();super.onDestroy()}

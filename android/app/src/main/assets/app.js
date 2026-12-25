@@ -33,8 +33,55 @@
    (state.plots.length?'<p>'+t('नोंदवलेलं क्षेत्र','Existing plots')+' · '+n(used()/100)+' '+t('एकर','acres')+'</p>':'')+
    '<p class="error" id="form-error" role="alert"></p><button class="btn btn-primary" type="submit">'+icon('check',18)+t('माहिती सेव्ह करा','Save details')+'</button></form>';
  }
+ const schemes=[
+ ['pmfby','पीक विमा • PMFBY','Crop insurance • PMFBY','हंगाम, पिकाचा विमा, अर्ज व नुकसान नोंद','Season, enrolment, policy and loss reporting'],
+ ['insurance','महाराष्ट्र पीक विमा परिपत्रके','Maharashtra crop insurance notices','जिल्हानिहाय पीक कॅलेंडर व शासन निर्णय','District crop calendar and state notices'],
+ ['kisan','पीएम किसान सन्मान निधी','PM-KISAN','नोंदणी, ई-केवायसी आणि हप्त्याची स्थिती','Registration, eKYC and status'],
+ ['namo','नमो शेतकरी महासन्मान निधी','Namo Shetkari Mahasanman Nidhi','महाराष्ट्राची आर्थिक मदत योजना','State income support portal'],
+ ['dbt0','ठिबक आणि तुषार सिंचन','Micro irrigation','प्रति थेंब अधिक पीक','Per drop more crop'],
+ ['dbt1','कृषी यांत्रिकीकरण','Farm mechanisation','यंत्रे आणि अवजारे','Farm machinery and implements'],
+ ['dbt5','वैयक्तिक शेततळे','Farm ponds','मुख्यमंत्री शाश्वत कृषी सिंचन योजना','Water storage for your farm'],
+ ['dbt4','फळबाग लागवड','Orchard planting','भाऊसाहेब फुंडकर योजना','Bhausaheb Fundkar scheme'],
+ ['dbt2','बिरसा मुंडा कृषी क्रांती योजना','Birsa Munda Krishi Kranti','पात्रता व कागदपत्रे','Eligibility and documents'],
+ ['dbt3','डॉ. बाबासाहेब आंबेडकर कृषी स्वावलंबन','Dr. Babasaheb Ambedkar Krishi Swavalamban','पात्रता व कागदपत्रे','Eligibility and documents'],
+ ['dbt6','शेतकरी अपघात सुरक्षा','Farmer accident assistance','गोपीनाथ मुंडे सानुग्रह अनुदान','Gopinath Munde assistance scheme'],
+ ['dbt7','काजू कलम वाटप','Cashew graft distribution','अर्जाची माहिती','Application details'],
+ ['dbt','सर्व महाडीबीटी योजना','All MahaDBT schemes','योजना, शेतकरी लॉगिन आणि अर्ज','Browse, sign in and apply'],
+ ['agri','महाराष्ट्र कृषी विभाग','Maharashtra Agriculture Department','अधिकृत माहिती आणि परिपत्रके','Government information and notices']
+ ];
+ function schemeCard(){
+   return '<button type="button" class="land-entry scheme-entry" data-action="schemes"><span>'+icon('bell',23)+'</span><span><strong>'+t('शासकीय योजना आणि सूचना','Schemes & alerts')+'</strong><small>'+t('पीक विमा · पीएम किसान · महाडीबीटी','Crop insurance · PM-KISAN · MahaDBT')+'</small></span>'+icon('chevron',18)+'</button>';
+ }
+ function schemeButton(k,label,detail){
+   return '<button type="button" class="scheme-link" data-action="scheme-link" data-id="'+k+'"><span><b>'+h(label)+'</b><small>'+h(detail)+'</small></span>'+icon('chevron',17)+'</button>';
+ }
+ function schemeRows(q=''){
+   const rows=schemes.filter(row=>row.join(' ').toLowerCase().includes(q.trim().toLowerCase()));
+   return rows.map(([key,m,e,dm,de])=>schemeButton(key,t(m,e),t(dm,de))).join('')||t('दुसरा शब्द शोधा.','Try another keyword.');
+ }
+ function schemeStatus(){
+   let data={};
+   try{data=JSON.parse(native('schemeStatus',lang))||{}}catch{}
+   const enabled=data.enabled,denied=enabled&&!data.allowed;
+   const feed=['insurance','dbt'].map(k=>{
+     const item=data[k]||{},rows=item.rows||[],src=k==='insurance'?t('पीक विमा','Crop insurance'):t('महाडीबीटी','MahaDBT');
+     return '<details class="scheme-list"><summary>'+src+' ('+rows.length+')</summary><small>'+
+      (item.time?t('शेवटची तपासणी ','Last checked ')+h(new Date(item.time).toLocaleString()):t('अद्याप तपासलेले नाही','Not checked yet'))+
+      (item.error?t(' · अपडेट मिळाले नाही. पोर्टल तपासा.',' · Update unavailable. Check portal.'):'')+'</small>'+
+      rows.map(title=>schemeButton(k,title,src+' ↗')).join('')+'</details>';
+   }).join('');
+   return '<div class="rowkit">'+button('scheme-toggle',enabled?t('सूचना बंद करा','Disable alerts'):t('योजनांच्या सूचना सुरू करा','Enable alerts'),'bell')+button('scheme-refresh',t('आता तपासा','Refresh'),'refresh','secondary')+'</div>'+
+    (denied?button('scheme-settings',t('फोनमध्ये सूचना चालू करा','Allow notifications on phone'),'bell','secondary'):'')+
+    '<small>'+t('पहिल्या तपासणीनंतर पीक विमा परिपत्रकांत किंवा महाडीबीटीच्या यादीत नवीन नोंद दिसल्यास सूचना मिळेल. इंटरनेटवर साधारण ६ तासांनी तपासणी होते.','After the first check, get alerts for new Maharashtra insurance notices or MahaDBT listings. Checks run about every 6 hours online.')+'</small>'+feed;
+ }
+ window.schemeUpdated=()=>{const box=$('#scheme-status');if(box)box.innerHTML=schemeStatus()};
+ window.openSchemes=()=>{
+   modal(t('शासकीय योजना','Government schemes'),t('अर्ज व पात्रता अधिकृत पोर्टलवर तपासा.','Check eligibility and applications on the official portal.'),
+    '<section class="scheme-box"><div id="scheme-status">'+schemeStatus()+'</div><label for="scheme-search">'+t('योजना शोधा','Find a scheme')+'</label><input type="search" id="scheme-search" placeholder="'+t('पीक विमा, सिंचन…','Insurance, irrigation…')+'"><div id="scheme-items">'+schemeRows()+'</div><small>'+t('ही यादी अर्ज सध्या सुरू असल्याची हमी देत नाही. अंतिम तारीख अधिकृत पोर्टलवर तपासा.','A listing does not imply applications are open. Confirm deadlines on the official portal.')+'</small></section>');
+   native('schemeCheck','cached');
+ };
  function recordsCard(){
-   return '<button type="button" class="land-entry" data-action="land-records"><span>'+icon('receipt',23)+'</span><span><strong>'+t('७/१२ आणि ८अ उतारे','7/12 & 8A extracts')+'</strong><small>'+t('महाराष्ट्र शासन · पहा किंवा प्रत मिळवा','Maharashtra · View or get a copy')+'</small></span>'+icon('chevron',18)+'</button>';
+   return schemeCard()+'<button type="button" class="land-entry" data-action="land-records"><span>'+icon('receipt',23)+'</span><span><strong>'+t('७/१२ आणि ८अ उतारे','7/12 & 8A extracts')+'</strong><small>'+t('महाराष्ट्र शासन · पहा किंवा प्रत मिळवा','Maharashtra · View or get a copy')+'</small></span>'+icon('chevron',18)+'</button>';
  }
  function openRecords(){
    const option=(key,ic,title,hint,host)=>'<button type="button" class="land-option" data-action="land-portal" data-id="'+key+'">'+icon(ic,23)+'<span><strong>'+title+' ↗</strong><small>'+hint+'</small><small>'+host+'</small></span></button>';
@@ -353,6 +400,12 @@ window.agentResult=(id,intent)=>{
 };
 function sendQuestion(question){
  const q=String(question).trim().slice(0,400);if(!q||waiting)return;
+ if(/योजना|प[िी]क\s*विमा|पीएम\s*किसान|महाडीबीटी|yojana|scheme|p[i e]+k\s*[vb]ima|crop insurance|mahadbt|pm[- ]?kisan/i.test(q)){
+   proposal=null;
+   const hint=t('योजना विभाग उघडला आहे. नवीन माहितीसाठी योजनांच्या सूचना सुरू करा.','Schemes are open. Enable alerts to receive updates.');
+   if(voiceReply){voiceReply=false;native('speak',JSON.stringify({lang,text:hint}))}
+   post(hint);window.openSchemes();return;
+ }
  if(asksForRecords(q)){
    proposal=null;
    const hint=t('उतारा पाहण्यासाठी महाभूलेख निवडा. डिजिटल स्वाक्षरीच्या प्रतीसाठी दुसरा पर्याय निवडा.','Choose Mahabhulekh to view records or the second option for a signed copy.');
@@ -370,6 +423,11 @@ function sendQuestion(question){
  function exportExpenses(){if(orphaned().length)return showPlot();const items=state.expenses.filter(e=>!ui.expensePlot||e.plotId===ui.expensePlot);const rows=[['Date','Plot','Crop','Category','Description','Amount INR'],...items.map(e=>[e.date,lang==='en'&&plot(e.plotId).nameEn?plot(e.plotId).nameEn:plot(e.plotId).name,crop(plot(e.plotId).crop).name,category(e.category),lang==='en'&&e.noteEn?e.noteEn:e.note,e.amount])];native('csv','\uFEFF'+rows.map(row=>row.map(C.csvCell).join(',')).join('\r\n'));}
  async function imageData(file){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error(t('JPG, PNG किंवा WebP फोटो निवडा.','Choose a JPG, PNG or WebP photo.'));if(file.size>12*1024*1024)throw Error(t('१२ MB पेक्षा लहान फोटो निवडा.','Choose an image smaller than 12 MB.'));return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error(t('फोटो उघडता आला नाही.','The image could not be opened.')));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(Error(t('हा फोटो वाचता आला नाही. दुसरा फोटो वापरा.','This image could not be read. Try another one.')));image.onload=()=>{const canvas=document.createElement('canvas'),scale=Math.min(1,640/Math.max(image.width,image.height));canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',.75));};image.src=reader.result;};reader.readAsDataURL(file);});}
  document.addEventListener('click',event=>{const el=event.target.closest('[data-action]');if(!el)return;const action=el.dataset.action,id=el.dataset.id;
+  if(action==='schemes'){window.openSchemes();return}
+  if(action==='scheme-link'){if(['insurance','dbt'].includes(id)||schemes.some(row=>row[0]===id))native('schemeLink',id);return}
+  if(action==='scheme-toggle'){let enabled=false;try{enabled=JSON.parse(native('schemeStatus'))?.enabled}catch{}native('schemeToggle',enabled?'no':'yes');return}
+  if(action==='scheme-settings'){native('schemeSettings');return}
+  if(action==='scheme-refresh'){el.disabled=true;el.textContent=t('तपासत आहे…','Checking…');native('schemeCheck','force');return}
   if(action==='land-records'){openRecords();return}
   if(action==='land-portal'){
     if(id!=='view'&&id!=='signed')return;
@@ -418,7 +476,7 @@ function sendQuestion(question){
  if(action==='town'){place=choices[Number(id)];localStorage.setItem('place',JSON.stringify(place));weather();return}
  });
  document.addEventListener('change',async e=>{if(e.target.id==='expense-filter'){ui.expensePlot=e.target.value;render();return;}if(e.target.id==='bill-file'){const file=e.target.files?.[0];if(!file)return;const id=e.target.id;try{const image=await imageData(file);if(id==='bill-file')showExpense(false,image);}catch(error){toast(error.message);}e.target.value='';}});
- document.addEventListener('input',e=>{if(['market-q','market-freight','market-commission'].includes(e.target.id)){ui.q=$('#market-q').value;ui.freight=$('#market-freight').value;ui.commission=$('#market-commission').value;$('#market-results').innerHTML=marketResults();}});
+ document.addEventListener('input',e=>{if(e.target.id==='scheme-search'){$('#scheme-items').innerHTML=schemeRows(e.target.value);return}if(['market-q','market-freight','market-commission'].includes(e.target.id)){ui.q=$('#market-q').value;ui.freight=$('#market-freight').value;ui.commission=$('#market-commission').value;$('#market-results').innerHTML=marketResults();}});
  document.addEventListener('keydown',e=>{const el=e.target.closest('[data-plot]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();el.click();}});
  document.addEventListener('submit',e=>{const form=e.target;if(!['quote','profile','pair','daily','plot-form','expense-form','observation-form','followup-form','sale-form','chat-form'].includes(form.id))return;e.preventDefault();const f=new FormData(form),get=k=>String(f.get(k)||'').trim(),error=msg=>{const el=$('#form-error');if(el)el.textContent=msg;};
   if(form.id==='pair'){session=get('token');closeModal();waiting={id:++serial,q:'__pair__'};render();const id=serial;native('agent',JSON.stringify({id,question:'tasks',token:session}));setTimeout(()=>window.agentResult(id,''),8000);return}

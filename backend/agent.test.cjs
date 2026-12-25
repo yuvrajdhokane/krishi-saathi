@@ -90,3 +90,27 @@ assert.deepEqual(routes,[])
 click('land-portal','view');click('land-portal','signed');click('land-portal','invalid')
 assert.deepEqual(routes,['view','signed'])
 console.log('Land records passed')
+
+const schemeCommands=[]
+global.prompt=(key,value)=>{
+ if(key==='schemeStatus')return JSON.stringify({enabled:false,allowed:true,insurance:{rows:['<unsafe>'],time:100},dbt:{rows:[]}})
+ if(key.startsWith('scheme')){schemeCommands.push([key,value]);return 'ok'}
+ return previous(key,value)
+}
+location.hash='#dashboard';listeners.hashchange()
+assert.match(els['#app'].innerHTML,/data-action="schemes"/)
+click('schemes')
+assert.match(els['#modal'].innerHTML,/पीक विमा/)
+assert.match(els['#modal'].innerHTML,/&lt;unsafe&gt;/)
+listeners.input({target:{id:'scheme-search',value:'सिंचन'}})
+assert.match(els['#scheme-items'].innerHTML,/ठिबक/)
+assert.doesNotMatch(els['#scheme-items'].innerHTML,/PMFBY/)
+click('scheme-toggle')
+click('scheme-link','pmfby')
+click('scheme-link','https://example.invalid')
+assert.deepEqual(schemeCommands,[['schemeCheck','cached'],['schemeToggle','yes'],['schemeLink','pmfby']])
+location.hash='#assistant';listeners.hashchange()
+els['#modal'].innerHTML=''
+ask('पीक विमा योजना')
+assert.match(els['#modal'].innerHTML,/scheme-status/)
+console.log('Scheme page passed')
