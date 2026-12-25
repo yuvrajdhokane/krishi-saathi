@@ -29,7 +29,6 @@
    return '<form id="profile" class="farm-form">'+field(t('शेतकऱ्याचं नाव','Farmer name'),'farmer',x.farmer||'','text','required maxlength="55"')+
    field(t('गाव / तालुका','Village / town'),'village',x.village||'','text','required maxlength="80"')+
    field(t('एकूण जमीन (एकर)','Total land (acres)'),'total',x.total||'','text','required inputmode="decimal" maxlength="8"')+
-   field(t('मातीचा प्रकार (ऐच्छिक)','Soil type (optional)'),'soil',x.soil||'','text','maxlength="60"')+
    field(t('पाण्याचा स्रोत (ऐच्छिक)','Water source (optional)'),'water',x.water||'','text','maxlength="60"')+
    (state.plots.length?'<p>'+t('नोंदवलेलं क्षेत्र','Existing plots')+' · '+n(used()/100)+' '+t('एकर','acres')+'</p>':'')+
    '<p class="error" id="form-error" role="alert"></p><button class="btn btn-primary" type="submit">'+icon('check',18)+t('माहिती सेव्ह करा','Save details')+'</button></form>';
@@ -414,7 +413,7 @@ function sendQuestion(question){
     if(!total||!farmer||!village)return error(t('नाव, गाव आणि योग्य क्षेत्र (० पेक्षा जास्त, दोन दशांशांपर्यंत) भरा.','Enter name, village and positive acres with up to two decimals.'));
     if(Math.round(total*100)<used())return error(t('नोंदवलेल्या प्लॉटपेक्षा जमीन कमी आहे.','Total area is smaller than saved plots.'));
     const previous=state.profile;
-    state.profile={farmer,village,total,soil:get('soil'),water:get('water')};
+    state.profile={farmer,village,total,water:get('water')};
     if(!persist()){state.profile=previous;return error(t('जागा अपुरी आहे.','Storage unavailable.'))}
     closeModal();ui.messages=[];render();navigate('dashboard');
     if(!state.plots.length||orphaned().length)showPlot(state.plots[0]?.id||'');

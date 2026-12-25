@@ -14,8 +14,17 @@ const click=(action,id)=>listeners.click({target:{closest:()=>({dataset:{action,
 const submit=(id,fields)=>listeners.submit({preventDefault(){},target:{id,dataset:{},...fields}})
 assert.match(els['#app'].innerHTML,/id="profile"/)
 assert.doesNotMatch(els['#app'].innerHTML,/युवराज/)
-submit('profile',{farmer:'अनिल',village:'पुणे',total:'२'})
+for(const lang of ['mr','en']){
+  assert.doesNotMatch(els['#app'].innerHTML,/name="soil"|मातीचा प्रकार|Soil type/)
+  assert.match(els['#app'].innerHTML,/name="water"/)
+  click('language')
+}
+submit('profile',{farmer:'अनिल',village:'पुणे',total:'२',water:'विहीर'})
 const farm=()=>JSON.parse(data['krishisaathi-demo-v1'])
+assert.deepEqual(farm().profile,{farmer:'अनिल',village:'पुणे',total:2,water:'विहीर'})
+click('profile')
+assert.doesNotMatch(els['#modal'].innerHTML,/name="soil"/)
+assert.match(els['#modal'].innerHTML,/विहीर/)
 assert.equal(farm().plots.length,0)
 assert.equal(farm().tasks.length,0)
 assert.equal(farm().expenses.length,0)
