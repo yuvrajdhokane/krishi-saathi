@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
                                     2 -> FarmModules(prefs)
                                     3 -> { MarketPanel(); Divider(); LiveMarketPanel() }
                                     4 -> WeatherPanel()
-                                    5 -> { ScanPanel(); Text(tr("Disease diagnosis not yet available","रोग निदान अद्याप उपलब्ध नाही")) }
+                                    5 -> ScanPanel()
                                     else -> Unit
                                 }
                             }

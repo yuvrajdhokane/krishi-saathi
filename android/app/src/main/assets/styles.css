@@ -68,3 +68,13 @@ body{background:var(--bg);color:var(--ink)}
 @media(prefers-reduced-motion:no-preference){#mitra.live b{animation:mitra-wave 1s ease-in-out infinite alternate}@keyframes mitra-wave{to{box-shadow:0 0 0 11px #28b59028}}}
 @media(min-width:801px){#mitra{bottom:24px}}
 @media(max-width:800px){.chat-panel{padding-bottom:54px}.content{padding-bottom:165px}}
+.firstfarm{max-width:540px;margin:auto;padding:18px 18px 48px}
+.firstfarm header{display:flex;align-items:center;gap:10px;margin:0 0 18px;font-size:20px}
+.firstfarm .lang-btn{margin-left:auto}
+.firstfarm section{background:linear-gradient(90deg,#fff1cc 10%,#fff1cce8 39%,#fff1cc00 83%),url('./farm-scene.svg') right center/auto 100% no-repeat,#fff1cc;border-radius:22px;padding:36px 20px;min-height:154px}
+.firstfarm h1{margin:0 0 6px;font-size:27px;color:#123e36}
+.firstfarm section p{font-size:14px;max-width:55%;color:#20483f}
+.firstfarm form{padding:21px 18px;background:white;box-shadow:0 8px 32px #1047340d;border-radius:22px;margin-top:16px}
+.farm-form{display:grid;gap:14px}.farm-form input,.farm-form select{min-height:46px;font-size:16px}
+.farm-form label{color:#174238;font-size:14px}.farm-form .btn{min-height:48px}
+.dawn h1{overflow-wrap:anywhere;max-width:86%}
