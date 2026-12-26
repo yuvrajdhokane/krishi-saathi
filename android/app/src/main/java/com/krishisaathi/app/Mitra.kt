@@ -7,7 +7,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
-internal val mitraWake=Regex("""^\s*(?:(?:ए|हे|ऐ|अरे|hey|e|ae)[,\s]+)?(?:मित्रा|मित्र|मित्रां|mitraa?|mitr)(?=[\s,।.!?]|$)[\s,।.!?]*""",RegexOption.IGNORE_CASE)
+internal val mitraWake=Regex("""^\s*(?:(?:ए|हे|हेय|हाय|ऐ|अरे|hey|hi|hay|he|e|ae)[,\s]+)?(?:मित्रा|मित्र|मित्रां|mitraa?|mitr|meetra|mithra|mitraah)(?=[\s,।.!?]|$)[\s,।.!?]*""",RegexOption.IGNORE_CASE)
 
 class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit) {
     private val handler=Handler(Looper.getMainLooper())
@@ -24,6 +24,71 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
     private var busy=false
     private var spokenId=""
     val enabled get()=prefs.getBoolean("wake",false)
+    private val local=LocalWake(host)
+    private var training=false
+    private var recorderRunning=false
+    private var pendingTraining=false
+    private var downloader:SpeechRecognizer?=null
+    private val personal get()=prefs.getBoolean("personal",false) && local.hasSamples()
+    val lang get()=prefs.getString("lang","mr")?:"mr"
+    val localeTag get()=if(lang=="en")"en-IN" else "mr-IN"
+    fun setLanguage(value:String){
+        val next=if(value=="en")"en" else "mr"
+        if(next==lang)return
+        prefs.edit().putString("lang",next).apply()
+        reset()
+        start()
+    }
+    fun voiceMode()=when{
+        pendingTraining->"pending"
+        training->"training"
+        enabled && personal->"personal"
+        enabled->"system"
+        local.hasSamples()->"saved"
+        else->"off"
+    }
+    fun choose(mode:String){
+        pendingTraining=false
+        when(mode){
+            "forget"->{enable(false);local.erase();status("forgotten")}
+            "off"->enable(false)
+            "train"->{
+                enable(false)
+                if(!active){pendingTraining=true;return}
+                listenLocal(true)
+            }
+            else->{
+                prefs.edit().putBoolean("personal",mode=="personal").apply()
+                enable(true)
+            }
+        }
+    }
+    private fun listenLocal(train:Boolean){
+        if(recorderRunning || !active)return
+        training=train
+        recorderRunning=true
+        local.listen(train){event->
+            when(event){
+                "detected"->{recorderRunning=false;status("awake");greet()}
+                "trained"->{training=false;recorderRunning=false;choose("personal");status("trained")}
+                "timeout","micError"->{enable(false);status(event)}
+                else->status(event)
+            }
+        }
+    }
+    private fun greet()=say(if(lang=="en")"Yes, go ahead." else "हो, सांगा.",lang,true)
+    fun download():Boolean{
+        if(Build.VERSION.SDK_INT<33||!available())return false
+        return runCatching{
+            downloader?.destroy()
+            val engine=SpeechRecognizer.createOnDeviceSpeechRecognizer(host)
+            downloader=engine
+            engine.triggerModelDownload(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,localeTag)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+            true
+        }.getOrDefault(false)
+    }
     fun available()=Build.VERSION.SDK_INT>=31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(host)
     private fun allowed()=host.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
     private fun status(s:String){signal(s,"")}
@@ -33,7 +98,7 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
         reset()
         if(value) start() else status("off")
     }
-    fun resume(){
+    fun resume(voicePending:Boolean=false){
         active=true
         if(speech==null){
             speech=TextToSpeech(host){code->Handler(Looper.getMainLooper()).post{
@@ -46,16 +111,17 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
                 override fun onError(id:String){complete(id,true)}
             })
         }
-        if(!busy && recognizer==null)start()
+        if(pendingTraining)choose("train") else if(!voicePending && !busy && recognizer==null)start()
     }
     private fun complete(id:String,error:Boolean){handler.post{
-        if(id==spokenId && active && !closed){
+        if(id==spokenId && active && !closed && busy){
             if(error)status("silent")
             finish()
         }
     }}
     private fun stopMic(){
         version++
+        local.stop();recorderRunning=false;training=false
         handler.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         recognizer?.destroy()
@@ -70,7 +136,8 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
         follow=false
     }
     fun pause(){active=false;reset()}
-    fun close(){closed=true;pause();speech?.shutdown();speech=null}
+    fun yieldMic(){reset()}
+    fun close(){closed=true;pause();local.destroy();downloader?.destroy();speech?.shutdown();speech=null}
     fun finish(){
         stopMic()
         busy=false
@@ -78,7 +145,14 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
         greeting=false
         spokenId=""
         status(if(follow)"awake" else if(enabled)"standby" else "off")
-        handler.postDelayed({start()},if(follow)120L else 550L)
+        handler.postDelayed({
+            if(active && follow && personal){
+                follow=false
+                busy=true
+                status("request")
+                if(busy)handler.postDelayed({if(busy)finish()},12000)
+            }else start()
+        },if(follow)250L else 550L)
     }
     fun say(text:String,language:String,greet:Boolean=false){
         if(!active)return
@@ -98,7 +172,9 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
     }
     private fun start(){
         if(!active || busy || !enabled || recognizer!=null || closed)return
-        if(!allowed() || Build.VERSION.SDK_INT<31 || !available()){disable();return}
+        if(!allowed()){disable();return}
+        if(personal){listenLocal(false);return}
+        if(Build.VERSION.SDK_INT<31 || !available()){disable();return}
         val rec=runCatching{SpeechRecognizer.createOnDeviceSpeechRecognizer(host)}.getOrNull()
         if(rec==null){disable();return}
         recognizer=rec
@@ -120,7 +196,7 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
             if(called && !heard){heard=true;status("awake")}
             if(!last)return
             val question=mitraWake.replaceFirst(raw,"").trim()
-            val accept=follow || called || heard
+            val accept=follow || called
             stopMic()
             fails=0
             if(accept && question.isNotBlank()){
@@ -129,7 +205,7 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
                 signal("question",question.take(400))
                 handler.postDelayed({if(busy)finish()},12000)
             } else if(called || heard){
-                say("हो, सांगा.","mr",true)
+                greet()
             } else {
                 follow=false
                 status(if(follow)"awake" else "standby")
@@ -150,7 +226,7 @@ class Mitra(private val host:FarmHome, private val signal:(String,String)->Unit)
         try{
             rec.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE,"mr-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE,localeTag)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
             })

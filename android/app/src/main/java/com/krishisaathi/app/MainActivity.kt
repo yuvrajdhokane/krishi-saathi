@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
                     val a = JSONArray(prefs.getString("tasks", "[]"))
                     List(a.length()) { i -> a.getJSONObject(i).let { FarmTask(it.getString("name"), it.getBoolean("done")) } }
                 }.getOrDefault(emptyList())) }
-                var marathi by remember { mutableStateOf(prefs.getBoolean("marathi", true)) }
+                var marathi by rememberSaveable { mutableStateOf(intent.getBooleanExtra("mr",prefs.getBoolean("marathi", true))) }
                 var input by remember { mutableStateOf("") }
                 fun save(next: List<FarmTask>) {
                     tasks = next
@@ -42,15 +42,17 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putString("tasks", a.toString()).apply()
                 }
                 fun tr(en: String, mr: String) = if (marathi) mr else en
-                var page by rememberSaveable { mutableStateOf(0) }
-                BackHandler(page != 0) { page = 0 }
+                val entry=intent.getIntExtra("page",0).coerceIn(0,5)
+                var page by rememberSaveable { mutableStateOf(entry) }
+                fun back() { if (page==entry) finish() else page=0 }
+                BackHandler(page != 0) { back() }
                 val labels = listOf(tr("Home","मुख्यपृष्ठ"), tr("Tasks","कामे"), tr("My farm","माझी शेती"), tr("Market","बाजार"), tr("Weather","हवामान"), tr("Scan","स्कॅन"))
                 val icons = listOf("🏡","📋","🌱","🛒","🌤️","📷")
                 val pending = tasks.count { !it.done }
                 Column(Modifier.fillMaxSize().background(paper).safeDrawingPadding()) {
                     Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=16.dp, vertical=6.dp), verticalAlignment=Alignment.CenterVertically) {
-                        if(page!=0) TextButton({ page=0 }) { Text("←",fontSize=24.sp) }
-                        Text(if(page==0) "🌿 Krishi Saathi" else labels[page],Modifier.weight(1f),color=ink,fontSize=21.sp,fontWeight=FontWeight.Bold)
+                        if(page!=0) TextButton({ back() }) { Text("←",fontSize=24.sp) }
+                        Text(if(page==0) tr("More tools","इतर साधनं") else labels[page],Modifier.weight(1f),color=ink,fontSize=21.sp,fontWeight=FontWeight.Bold)
                         OutlinedButton(onClick = { marathi = !marathi; prefs.edit().putBoolean("marathi", marathi).apply() }) { Text(tr("मराठी", "English")) }
                     }
                     key(page) {
@@ -99,10 +101,10 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    2 -> FarmModules(prefs)
-                                    3 -> { MarketPanel(); Divider(); LiveMarketPanel() }
-                                    4 -> WeatherPanel()
-                                    5 -> ScanPanel()
+                                    2 -> FarmModules(prefs,marathi)
+                                    3 -> { LiveMarketPanel(marathi); HorizontalDivider(); MarketPanel(marathi) }
+                                    4 -> WeatherPanel(marathi)
+                                    5 -> ScanPanel(marathi)
                                     else -> Unit
                                 }
                             }

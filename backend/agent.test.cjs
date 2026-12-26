@@ -114,3 +114,38 @@ els['#modal'].innerHTML=''
 ask('पीक विमा योजना')
 assert.match(els['#modal'].innerHTML,/scheme-status/)
 console.log('Scheme page passed')
+
+
+const voiceCalls=[]
+global.prompt=(name,value)=>{
+ voiceCalls.push([name,value])
+ if(name==='localAvailable')return 'true'
+ return previous(name,value)
+}
+click('close-modal')
+click('mitra-menu')
+assert.match(els['#modal'].innerHTML,/mitra-system/)
+click('mitra-train')
+assert.deepEqual(voiceCalls.at(-1),['wake','train'])
+window.mitraEvent('sample2')
+assert.match(els['#train-line'].textContent,/2\/3/)
+click('close-modal')
+assert.deepEqual(voiceCalls.at(-1),['wake','off'])
+click('mitra-input')
+assert.deepEqual(voiceCalls.at(-1),['voiceData','input'])
+window.mitraEvent('question','हे मित्र माझी जमीन किती एकर आहे')
+const spoken=()=>JSON.parse(voiceCalls.filter(a=>a[0]==='speak').at(-1)[1])
+assert.equal(spoken().lang,'mr')
+assert.match(spoken().text,/2 एकर/)
+click('language')
+assert.equal(farm().lang,'en')
+window.mitraEvent('request')
+assert.deepEqual(voiceCalls.at(-1),['voice','en'])
+window.farmVoice('Hey Mitra, what are my tasks today?')
+assert.equal(spoken().lang,'en')
+assert.match(spoken().text,/Pending tasks/)
+click('scan-bill')
+assert.deepEqual(voiceCalls.at(-1),['tools','scan'])
+click('live-price')
+assert.deepEqual(voiceCalls.at(-1),['tools','market'])
+console.log('Voice setup, spoken answers and shortcuts passed')

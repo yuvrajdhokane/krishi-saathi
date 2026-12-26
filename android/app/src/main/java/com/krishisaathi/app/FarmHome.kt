@@ -77,6 +77,7 @@ class FarmHome : ComponentActivity() {
     private var fileCallback:ValueCallback<Array<Uri>>?=null
     private var csv=""
     private fun js(code:String) { if(!isDestroyed) web.evaluateJavascript(code,null) }
+    private fun lang(mr:String,en:String)=if(mitra.lang=="mr")mr else en
     private fun note(msg:String) = Toast.makeText(this,msg,Toast.LENGTH_LONG).show()
     private val photo=registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val valid=uri?.takeIf { it.scheme=="content" && contentResolver.getType(it) in listOf("image/jpeg","image/png","image/webp") }
@@ -87,29 +88,50 @@ class FarmHome : ComponentActivity() {
         val text=csv
         if(uri!=null && text.isNotEmpty()) lifecycleScope.launch {
             val ok=withContext(Dispatchers.IO) { runCatching { requireNotNull(contentResolver.openOutputStream(uri)).bufferedWriter().use { it.write(text) } }.isSuccess }
-            note(if(ok) "CSV saved" else "CSV save failed")
+            note(if(ok) lang("CSV जतन केली","CSV saved") else lang("CSV जतन झाली नाही","CSV save failed"))
         }
     }
     private val mitra by lazy { Mitra(this) { state, words ->
-        when(state){
-            "unsupported" -> note("फोनवर मराठी आवाज ओळख उपलब्ध नाही. माइक बटण वापरा.")
-            "silent" -> note("मराठी आवाज उपलब्ध नाही. फोनची Text-to-speech सेटिंग तपासा.")
-        }
         js("window.mitraEvent?.("+JSONObject.quote(state)+","+JSONObject.quote(words)+")")
     }}
+    private var requested="off"
     private val mic=registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        mitra.enable(granted)
-        if(!granted) note("मित्रासाठी मायक्रोफोनची परवानगी आवश्यक आहे.")
+        if(granted)mitra.choose(requested) else {
+            mitra.choose("off")
+            js("window.mitraEvent?.('denied','')")
+        }
     }
+    private var voiceResult:String?=null
     private val voice=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        val words=it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if(!words.isNullOrBlank()) web.post { js("window.farmVoice?.("+JSONObject.quote(words)+")") }
+        voiceResult=it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+        deliverVoice()
+    }
+    private fun deliverVoice(){
+        if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))return
+        val words=voiceResult?:return
+        voiceResult=null
+        if(words.isBlank()){
+            mitra.finish()
+            js("window.mitraEvent?.('noSpeech','')")
+        }else { mitra.finish();js("window.farmVoice?.("+JSONObject.quote(words)+")") }
+    }
+    private fun dictate(language:String){
+        mitra.yieldMic()
+        val request=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE,if(language=="mr") "mr-IN" else "en-IN")
+            putExtra(RecognizerIntent.EXTRA_PROMPT,if(language=="mr")"तुमचा प्रश्न सांगा" else "Ask your question")
+        }
+        runCatching{voice.launch(request)}.onFailure{
+            mitra.finish()
+            js("window.mitraEvent?.('noService','')")
+        }
     }
     private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         settings().edit().putBoolean("enabled",it).apply()
         FarmAlarm.schedule(this)
         js("window.farmStatus?.()")
-        if(!it) note("Notifications बंद आहेत • Allow notifications in Settings")
+        if(!it) note(lang("सेटिंगमध्ये सूचना सुरू करा.","Allow notifications in Settings"))
     }
     private var updatingSchemes=false
     private var pageLoaded=false
@@ -144,7 +166,7 @@ class FarmHome : ComponentActivity() {
     }
     private val schemePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){
         setSchemes(it)
-        if(!it)note("योजनांच्या सूचनांसाठी फोनची परवानगी द्या.")
+        if(!it)note(lang("योजनांच्या सूचनांसाठी फोनची परवानगी द्या.","Allow notifications for scheme alerts."))
     }
     private fun command(name:String,data:String):String {
         when(name) {
@@ -188,14 +210,20 @@ class FarmHome : ComponentActivity() {
                 }
             }
             "wakeStatus" -> return mitra.enabled.toString()
-            "wake" -> when {
-                data!="yes" -> mitra.enable(false)
-                !mitra.available() -> {
-                    note("या फोनवर स्थानिक आवाज ओळख उपलब्ध नाही. माइक बटण वापरा.")
-                    return "unsupported"
-                }
-                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED -> mitra.enable(true)
-                else -> mic.launch(android.Manifest.permission.RECORD_AUDIO)
+            "language" -> mitra.setLanguage(data)
+            "wakeMode" -> return mitra.voiceMode()
+            "localAvailable" -> return mitra.available().toString()
+            "wake" -> {
+                requested=when(data){"train","personal","system","forget"->data;else->"off"}
+                if(requested=="off" || requested=="forget" || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)
+                    mitra.choose(requested)
+                else mic.launch(android.Manifest.permission.RECORD_AUDIO)
+            }
+            "voiceData" -> {
+                if(data=="input")return if(mitra.download())"ok" else "unsupported"
+                val install=Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+                if(runCatching{startActivity(install)}.isFailure)
+                    startActivity(Intent("com.android.settings.TTS_SETTINGS"))
             }
             "speak" -> {val msg=JSONObject(data);mitra.say(msg.getString("text"),msg.getString("lang"))}
             "releaseMic" -> mitra.finish()
@@ -219,19 +247,17 @@ class FarmHome : ComponentActivity() {
                 }
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(portal)).addCategory(Intent.CATEGORY_BROWSABLE))
             }
-            "tools" -> startActivity(Intent(this,MainActivity::class.java))
+            "tools" -> startActivity(Intent(this,MainActivity::class.java)
+                .putExtra("mr",mitra.lang=="mr").putExtra("page",when(data){"scan"->5;"market"->3;else->0}))
             "csv" -> {csv=data;save.launch("KrishiSaathi.csv")}
-            "voice" -> voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE,if(data=="mr") "mr-IN" else "en-IN")
-            })
+            "voice" -> dictate(data)
             "status" -> return (allowed() && settings().getBoolean("enabled",false)).toString()
             "enable" -> {
                 if(data=="yes" && Build.VERSION.SDK_INT>=33 && !allowed()) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 else {
                     settings().edit().putBoolean("enabled",data=="yes").apply()
                     FarmAlarm.schedule(this)
-                    if(data=="yes" && !allowed()) note("Allow notifications in Settings")
+                    if(data=="yes" && !allowed()) note(lang("सेटिंगमध्ये सूचना सुरू करा.","Allow notifications in Settings"))
                 }
             }
             "sync" -> {
@@ -281,7 +307,7 @@ class FarmHome : ComponentActivity() {
         web.webChromeClient=object:WebChromeClient(){
             override fun onJsPrompt(view:WebView,url:String,message:String,defaultValue:String?,result:JsPromptResult):Boolean {
                 if(url.substringBefore('#')!="$origin/index.html"){result.cancel();return true}
-                result.confirm(runCatching { command(message,defaultValue.orEmpty()) }.getOrElse { note("Option unavailable on this phone"); "error" })
+                result.confirm(runCatching { command(message,defaultValue.orEmpty()) }.getOrElse { note(lang("या फोनवर हा पर्याय उपलब्ध नाही.","Option unavailable on this phone")); "error" })
                 return true
             }
             override fun onShowFileChooser(view:WebView,callback:ValueCallback<Array<Uri>>,params:FileChooserParams):Boolean {
@@ -300,7 +326,8 @@ class FarmHome : ComponentActivity() {
     }
     override fun onResume(){
         super.onResume()
-        mitra.resume()
+        mitra.resume(voiceResult!=null)
+        web.post {deliverVoice()}
         js("window.farmResume?.();window.schemeUpdated?.()")
     }
     override fun onPause(){mitra.pause();super.onPause()}
