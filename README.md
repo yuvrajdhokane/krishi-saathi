@@ -1,6 +1,17 @@
-# KrishiSaathi — interactive project demo
+# Krishi Saathi | कृषीसाथी
 
-A responsive Marathi / English crop-cycle application preview for Yuvraj's BE project.
+**Android app · मराठी / English**  
+A farmer can record fields, plan tasks around shared equipment, compare market returns and ask Mitra questions about saved records. On first use, enter a farmer name, village and total acreage, then add a plot. The farm starts empty.
+
+- [Android source and setup](android/README.md) · [Dashboard](android/app/src/main/assets/app.js) · [Kotlin host](android/app/src/main/java/com/krishisaathi/app/FarmHome.kt)
+- [Optional Python assistant](backend/README.md) · [Algorithm examples](backend/intents.json)
+- [Build 18 and reports](https://github.com/yuvrajdhokane/krishi-saathi/actions/runs/51949138952) · [Android CI](.github/workflows/android.yml)
+
+The Android project lives under `android/`. Its bundled dashboard lives in `android/app/src/main/assets/`. The APK can answer supported questions locally. The optional server classifies question text. Online services have their own requirements, explained in the Android guide.
+
+## Earlier browser prototype
+
+The remaining sections describe the separate `dist/` preview. Its practice records, sample values and browser features are specific to that preview. Changes under `dist/` do not update the Android dashboard.
 
 ## Run locally
 
